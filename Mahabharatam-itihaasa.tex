@@ -1,0 +1,86 @@
+% !TeX program = XeLaTeX
+% Ornate Kindle Scribe edition. Design: ../itihaasa-styles/itihaasa.sty  Build: bash ../itihaasa-styles/build.sh
+\documentclass[oneside,12pt]{book}
+\usepackage{../itihaasa-styles/itihaasa}
+% One PDF per parva:  xelatex -jobname=Mahabharatam-01-itihaasa "\def\Parva{1}\input{Mahabharatam-itihaasa}"   (default: 4, Virata)
+\providecommand{\Parva}{4}
+\newcommand{\parvafile}[3]{\csdef{pf@#1}{#2}\csdef{pt@#1}{#3}}
+\parvafile{1}{01-ādiparva}{आदिपर्व}
+\parvafile{2}{02-sabhāparva}{सभापर्व}
+\parvafile{3}{03-araṇyaparva}{अरण्यपर्व}
+\parvafile{4}{04-virāṭaparva}{विराटपर्व}
+\parvafile{5}{05-udyogaparva}{उद्योगपर्व}
+\parvafile{6}{06-bhīṣmaparva}{भीष्मपर्व}
+\parvafile{7}{07-droṇaparva}{द्रोणपर्व}
+\parvafile{8}{08-karṇaparva}{कर्णपर्व}
+\parvafile{9}{09-śalyaparva}{शल्यपर्व}
+\parvafile{10}{10-sauptikaparva}{सौप्तिकपर्व}
+\parvafile{11}{11-strīparva}{स्त्रीपर्व}
+\parvafile{12}{12-śāntiparva}{शान्तिपर्व}
+\parvafile{13}{13-anuśāsanaparva}{अनुशासनपर्व}
+\parvafile{14}{14-āśvamedhikaparva}{आश्वमेधिकपर्व}
+\parvafile{15}{15-mausalaparva}{मौसलपर्व}
+\parvafile{16}{16-āśramavāsikaparva}{आश्रमवासिकपर्व}
+\parvafile{17}{17-mahāprasthānikaparva}{महाप्रस्थानिकपर्व}
+\parvafile{18}{18-svargārohaṇaparva}{स्वर्गारोहणपर्व}
+% Outside Virataparva the files still carry speakers inside the verse macros, e.g. \twolineshloka{speaker}{} or
+% \threelineshloka{line}{line ॥speaker}{}. Show them as Virataparva does by hand: the verse, then \uvacha{speaker}, unnumbered.
+% The verse itself always goes to shloka.sty's own macro for its number of lines. Prose typed as a verse, too wide for the page, is wrapped.
+\ExplSyntaxOn
+\regex_const:Nn \c_mbh_alone_regex { \A\s*(?:[^\s\x{A0}॥]+[\s\x{A0}]+){0,3}[^\s\x{A0}॥]*(?:वाच|ऊचुः|ऊचु|ऊचतुः)[\s\x{A0}।॥\-:]*\Z }
+\regex_const:Nn \c_mbh_first_regex { \A\s*(?:[^\s\x{A0}॥]+[\s\x{A0}]+){1,3}(?:उवाच|ऊचुः|ऊचतुः)[\s\x{A0}।॥\-:]*\Z }
+\regex_const:Nn \c_mbh_tail_regex  { \A(.*[^\s\x{A0}])[\s\x{A0}]*॥[\s\x{A0}]*((?:[^\s\x{A0}॥]+[\s\x{A0}]+){0,3}[^\s\x{A0}॥]*(?:वाच|ऊचुः|ऊचु|ऊचतुः))[\s\x{A0}।॥\-:]*\Z }
+\regex_const:Nn \c_mbh_joined_regex { \A([^॥]*[^॥\s\x{A0}])[\s\x{A0}]*॥[\s\x{A0}]*([^॥]+)\Z }
+\regex_const:Nn \c_mbh_quote_regex { \A[\s'’`]*\Z }
+\seq_new:N \l_mbh_seq \seq_new:N \l_mbh_m_seq \tl_new:N \l_mbh_say_tl \tl_new:N \l_mbh_x_tl \tl_new:N \l_mbh_q_tl \bool_new:N \l_mbh_wide_bool
+\cs_new_eq:NN \mbh_one:w \onelineshloka   \cs_new_eq:NN \mbh_two:w \twolineshloka
+\cs_new_eq:NN \mbh_three:w \threelineshloka  \cs_new_eq:NN \mbh_four:w \fourlineindentedshloka
+\cs_new_protected:Npn \mbh_say:n #1 { \typeout{SPEAKER} \uvacha{#1} } \cs_generate_variant:Nn \mbh_say:n { V }
+\cs_generate_variant:Nn \regex_match:NnTF { NVTF } \cs_generate_variant:Nn \regex_extract_once:NnNTF { NVNTF }
+\cs_new_protected:Npn \mbh_verse:n #1   % cheap test first: most verses hold no speaker, joined line or stray quote
+  { \bool_set_false:N \l_tmpa_bool
+    \clist_map_inline:nn { वाच, ऊच, ॥, ', ’, ` } { \str_if_in:nnT {#1} {##1} { \bool_set_true:N \l_tmpa_bool \clist_map_break: } }
+    \bool_if:NTF \l_tmpa_bool { \mbh_sort:n {#1} }
+      { \seq_clear:N \l_mbh_seq \tl_clear:N \l_mbh_say_tl \tl_map_inline:nn {#1} { \tl_if_blank:nF {##1} { \seq_put_right:Nn \l_mbh_seq {##1} } } \mbh_emit: } }
+\cs_new_protected:Npn \mbh_sort:n #1
+  { \seq_clear:N \l_mbh_seq \tl_clear:N \l_mbh_say_tl \tl_clear:N \l_mbh_q_tl
+    \tl_map_inline:nn {#1}
+      { \tl_if_blank:nF {##1} { \regex_match:NnTF \c_mbh_quote_regex {##1} { \tl_set:Nn \l_mbh_q_tl {##1} } { \seq_put_right:Nn \l_mbh_seq {##1} } } }
+    \seq_get_left:NN \l_mbh_seq \l_mbh_x_tl
+    \int_compare:nNnTF { \seq_count:N \l_mbh_seq } = 1
+      { \regex_match:NVTF \c_mbh_alone_regex \l_mbh_x_tl { \mbh_say:V \l_mbh_x_tl } { \mbh_more: } }
+      { \regex_match:NVTF \c_mbh_first_regex \l_mbh_x_tl { \mbh_say:V \l_mbh_x_tl \seq_pop_left:NN \l_mbh_seq \l_mbh_x_tl } { } \mbh_more: } }
+\cs_new_protected:Npn \mbh_more:   % a speaker at the end of the last line belongs to the next verse
+  { \seq_pop_right:NN \l_mbh_seq \l_mbh_x_tl
+    \regex_extract_once:NVNTF \c_mbh_tail_regex \l_mbh_x_tl \l_mbh_m_seq
+      { \tl_set:Ne \l_mbh_x_tl { \seq_item:Nn \l_mbh_m_seq {2} } \tl_set:Ne \l_mbh_say_tl { \seq_item:Nn \l_mbh_m_seq {3} } }
+      { \seq_if_empty:NF \l_mbh_seq { \regex_match:NVTF \c_mbh_first_regex \l_mbh_x_tl { \tl_set_eq:NN \l_mbh_say_tl \l_mbh_x_tl \seq_pop_right:NN \l_mbh_seq \l_mbh_x_tl } { } } }
+    \seq_if_empty:NT \l_mbh_seq
+      { \regex_extract_once:NVNTF \c_mbh_joined_regex \l_mbh_x_tl \l_mbh_m_seq   % two half verses run together on one line
+          { \seq_put_right:Ne \l_mbh_seq { \seq_item:Nn \l_mbh_m_seq {2} } \tl_set:Ne \l_mbh_x_tl { \seq_item:Nn \l_mbh_m_seq {3} } } { } }
+    \tl_put_right:NV \l_mbh_x_tl \l_mbh_q_tl \seq_put_right:NV \l_mbh_seq \l_mbh_x_tl \mbh_emit: }
+\cs_new_protected:Npn \mbh_emit:
+  { \bool_set_false:N \l_mbh_wide_bool
+    \seq_map_inline:Nn \l_mbh_seq { \hbox_set:Nn \l_tmpa_box {##1} \dim_compare:nNnT { \box_wd:N \l_tmpa_box } > { \linewidth - 25pt \int_compare:nNnT { \seq_count:N \l_mbh_seq } = 4 { - \shlokaspaceskip } } { \bool_set_true:N \l_mbh_wide_bool \seq_map_break: } }
+    \bool_if:NTF \l_mbh_wide_bool
+      { \typeout{WRAPPED} \par\medskip \seq_use:Nn \l_mbh_seq {।~} ॥\nextShloka ॥\par }
+      { \use:e { \int_case:nn { \seq_count:N \l_mbh_seq } { {1}{\exp_not:N\mbh_one:w} {2}{\exp_not:N\mbh_two:w} {3}{\exp_not:N\mbh_three:w} {4}{\exp_not:N\mbh_four:w} }
+                 \seq_map_function:NN \l_mbh_seq \mbh_brace:n } }
+    \tl_if_empty:NF \l_mbh_say_tl { \mbh_say:V \l_mbh_say_tl } }
+\cs_new:Npn \mbh_brace:n #1 { { \exp_not:n {#1} } }
+\cs_new_protected:Npn \mbh_i:n #1 { \mbh_verse:n {{#1}} }  \cs_new_protected:Npn \mbh_ii:nn #1#2 { \mbh_verse:n {{#1}{#2}} }
+\cs_new_protected:Npn \mbh_iii:nnn #1#2#3 { \mbh_verse:n {{#1}{#2}{#3}} }  \cs_new_protected:Npn \mbh_iv:nnnn #1#2#3#4 { \mbh_verse:n {{#1}{#2}{#3}{#4}} }
+\int_compare:nNnF { \Parva } = 4
+  { \cs_set_protected:Npn \onelineshloka { \peek_charcode_remove:NTF * { \mbh_one:w * } { \mbh_i:n } }
+    \cs_set_protected:Npn \twolineshloka { \peek_charcode_remove:NTF * { \mbh_two:w * } { \mbh_ii:nn } }
+    \cs_set_protected:Npn \threelineshloka { \peek_charcode_remove:NTF * { \mbh_three:w * } { \mbh_iii:nnn } }
+    \cs_set_protected:Npn \fourlineindentedshloka { \peek_charcode_remove:NTF * { \mbh_four:w * } { \mbh_iv:nnnn } } }
+\ExplSyntaxOff
+
+\begin{document}\bodysize
+\renewcommand{\Book}{श्रीमन्महाभारते}
+\renewcommand{\part}[1]{}   % the title page below stands in for the file's own \part
+\edef\ParvaTitle{\csuse{pt@\Parva}}\edef\ParvaFile{parvas/\csuse{pf@\Parva}}
+\expandafter\bookpart\expandafter{\expandafter p\Parva}{श्रीमन्महाभारते}{\ParvaTitle}{नारायणं नमस्कृत्य नरं चैव नरोत्तमम्।\\देवीं सरस्वतीं व्यासं ततो जयमुदीरयेत्॥}
+\expandafter\inputbook\expandafter{\ParvaFile}
+\end{document}
